@@ -1,0 +1,49 @@
+flowchart LR
+    U[User]
+    F[Frontend React App]
+    API[Express API]
+    RID[Request ID Middleware]
+    LOG[Structured Logs]
+    MET[Prometheus Metrics]
+    CACHE[(Redis Cache)]
+    QUEUE[[BullMQ Queue]]
+    WORKER[Optimizer Worker]
+    AI[AI Provider Chain]
+    OR[OpenRouter]
+    GM[Gemini]
+    OA[OpenAI]
+    DB[(MongoDB)]
+
+    U --> F
+    F -->|POST /optimize| API
+    F -->|GET /result/:jobId| API
+
+    API --> RID
+    RID --> LOG
+    RID --> MET
+
+    API -->|cache lookup| CACHE
+    CACHE -->|cache hit| API
+
+    API -->|cache miss: create pending result| DB
+    API -->|enqueue job| QUEUE
+    API -->|HTTP response| F
+
+    QUEUE --> WORKER
+    WORKER --> LOG
+    WORKER --> MET
+    WORKER --> AI
+
+    AI --> OR
+    OR -. fallback .-> GM
+    GM -. fallback .-> OA
+
+    WORKER -->|save completed result| DB
+    WORKER -->|store successful result| CACHE
+
+    classDef store fill:#10263d,stroke:#6ca0dc,color:#f3f7fb;
+    classDef app fill:#17283a,stroke:#8fb8ff,color:#f3f7fb;
+    classDef ops fill:#2a2038,stroke:#b999ff,color:#f3f7fb;
+    class CACHE,DB store;
+    class API,F,WORKER,QUEUE,AI,OR,GM,OA,RID app;
+    class LOG,MET ops;

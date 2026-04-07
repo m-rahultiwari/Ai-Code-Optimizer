@@ -1,0 +1,29 @@
+{
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node ./node_modules/nodemon/bin/nodemon.js --watch . --ext js,json server.js",
+    "worker": "node workers/optimizerWorker.js",
+    "worker:dev": "node ./node_modules/nodemon/bin/nodemon.js --watch . --ext js,json workers/optimizerWorker.js",
+    "cache:list": "node scripts/cacheManager.js list",
+    "cache:get": "node scripts/cacheManager.js get",
+    "cache:delete": "node scripts/cacheManager.js delete",
+    "cache:clear": "node scripts/cacheManager.js clear",
+    "queue:list": "node scripts/queueManager.js list",
+    "queue:drain": "node scripts/queueManager.js drain",
+    "queue:clear": "node scripts/queueManager.js clear"
+  },
+  "dependencies": {
+    "bullmq": "^5.56.2",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.0",
+    "express": "^5.2.1",
+    "ioredis": "^5.8.1",
+    "mongoose": "^9.4.1",
+    "pino": "^9.3.2",
+    "prom-client": "^15.1.3",
+    "uuid": "^11.0.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
