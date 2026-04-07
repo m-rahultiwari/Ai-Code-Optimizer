@@ -42,76 +42,78 @@ The goal is simple: submit backend code, process optimization analysis asynchron
 
 ## Architecture
 
-```text
-Frontend -> Backend API -> Redis (Cache)
-                         |
-                         v
-                     BullMQ Queue
-                         |
-                         v
-                        Worker
-                         |
-                         v
-                    AI Providers
-                         |
-                         v
-                       MongoDB
-```
+### Sequence Flow
 
+```mermaid
+sequenceDiagram
+    participant FE as Frontend
+    participant API as Backend API
+    participant RC as Redis Cache
+    participant Q as BullMQ Queue
+    participant W as Worker
+    participant AI as AI Providers
+    participant DB as MongoDB
+
+    FE->>API: POST /optimize
+    API->>RC: Check cache by normalized code hash
+    alt Cache hit
+        RC-->>API: Cached result
+        API-->>FE: Return cached response
+    else Cache miss
+        API->>DB: Create pending result
+        API->>Q: Enqueue optimization job
+        API-->>FE: Return jobId + pending status
+        Q->>W: Deliver job
+        W->>AI: Analyze code with fallback chain
+        AI-->>W: Provider response
+        W->>DB: Save completed result
+        W->>RC: Cache successful result
+        loop Poll until completed
+            FE->>API: GET /result/:jobId
+            API->>DB: Read job result
+            DB-->>API: Result status/data
+            API-->>FE: Pending or completed response
+        end
+    end
+```
 ### Visual Architecture
 
 ```mermaid
 flowchart LR
-    U[User]
-    F[Frontend React App]
+    FE[Frontend]
     API[Express API]
-    RID[Request ID Middleware]
-    LOG[Structured Logs]
-    MET[Prometheus Metrics]
     CACHE[(Redis Cache)]
     QUEUE[[BullMQ Queue]]
     WORKER[Optimizer Worker]
-    AI[AI Provider Chain]
-    OR[OpenRouter]
-    GM[Gemini]
-    OA[OpenAI]
     DB[(MongoDB)]
 
-    U --> F
-    F -->|POST /optimize| API
-    F -->|GET /result/:jobId| API
+    subgraph PROVIDERS[AI Provider Chain]
+        OR[OpenRouter]
+        GM[Gemini]
+        OA[OpenAI]
+        OR -. fallback .-> GM
+        GM -. fallback .-> OA
+    end
 
-    API --> RID
-    RID --> LOG
-    RID --> MET
+    subgraph OBS[Observability]
+        LOG[Structured Logs]
+        MET[Prometheus Metrics]
+    end
 
+    FE -->|POST /optimize\nGET /result/:jobId| API
     API -->|cache lookup| CACHE
     CACHE -->|cache hit| API
-
-    API -->|cache miss: create pending result| DB
-    API -->|enqueue job| QUEUE
-    API -->|HTTP response| F
-
+    API -->|cache miss: enqueue job| QUEUE
+    API -->|create/read result| DB
     QUEUE --> WORKER
-    WORKER --> LOG
-    WORKER --> MET
-    WORKER --> AI
-
-    AI --> OR
-    OR -. fallback .-> GM
-    GM -. fallback .-> OA
-
+    WORKER -->|analyze code| PROVIDERS
     WORKER -->|save completed result| DB
-    WORKER -->|store successful result| CACHE
-
-    classDef store fill:#10263d,stroke:#6ca0dc,color:#f3f7fb;
-    classDef app fill:#17283a,stroke:#8fb8ff,color:#f3f7fb;
-    classDef ops fill:#2a2038,stroke:#b999ff,color:#f3f7fb;
-    class CACHE,DB store;
-    class API,F,WORKER,QUEUE,AI,OR,GM,OA,RID app;
-    class LOG,MET ops;
+    WORKER -->|cache successful result| CACHE
+    API -. requestId + app logs .-> LOG
+    API -. request metrics .-> MET
+    WORKER -. job/provider logs .-> LOG
+    WORKER -. worker metrics .-> MET
 ```
-
 Request flow:
 
 1. The frontend sends code to `POST /optimize`.
@@ -663,6 +665,11 @@ Building this project reinforces a few important engineering concepts:
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for details.
+
+
+
+
+
 
 
 

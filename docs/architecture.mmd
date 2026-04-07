@@ -1,49 +1,34 @@
 flowchart LR
-    U[User]
-    F[Frontend React App]
+    FE[Frontend]
     API[Express API]
-    RID[Request ID Middleware]
-    LOG[Structured Logs]
-    MET[Prometheus Metrics]
     CACHE[(Redis Cache)]
     QUEUE[[BullMQ Queue]]
     WORKER[Optimizer Worker]
-    AI[AI Provider Chain]
-    OR[OpenRouter]
-    GM[Gemini]
-    OA[OpenAI]
     DB[(MongoDB)]
 
-    U --> F
-    F -->|POST /optimize| API
-    F -->|GET /result/:jobId| API
+    subgraph PROVIDERS[AI Provider Chain]
+        OR[OpenRouter]
+        GM[Gemini]
+        OA[OpenAI]
+        OR -. fallback .-> GM
+        GM -. fallback .-> OA
+    end
 
-    API --> RID
-    RID --> LOG
-    RID --> MET
+    subgraph OBS[Observability]
+        LOG[Structured Logs]
+        MET[Prometheus Metrics]
+    end
 
+    FE -->|POST /optimize\nGET /result/:jobId| API
     API -->|cache lookup| CACHE
     CACHE -->|cache hit| API
-
-    API -->|cache miss: create pending result| DB
-    API -->|enqueue job| QUEUE
-    API -->|HTTP response| F
-
+    API -->|cache miss: enqueue job| QUEUE
+    API -->|create/read result| DB
     QUEUE --> WORKER
-    WORKER --> LOG
-    WORKER --> MET
-    WORKER --> AI
-
-    AI --> OR
-    OR -. fallback .-> GM
-    GM -. fallback .-> OA
-
+    WORKER -->|analyze code| PROVIDERS
     WORKER -->|save completed result| DB
-    WORKER -->|store successful result| CACHE
-
-    classDef store fill:#10263d,stroke:#6ca0dc,color:#f3f7fb;
-    classDef app fill:#17283a,stroke:#8fb8ff,color:#f3f7fb;
-    classDef ops fill:#2a2038,stroke:#b999ff,color:#f3f7fb;
-    class CACHE,DB store;
-    class API,F,WORKER,QUEUE,AI,OR,GM,OA,RID app;
-    class LOG,MET ops;
+    WORKER -->|cache successful result| CACHE
+    API -. requestId + app logs .-> LOG
+    API -. request metrics .-> MET
+    WORKER -. job/provider logs .-> LOG
+    WORKER -. worker metrics .-> MET
